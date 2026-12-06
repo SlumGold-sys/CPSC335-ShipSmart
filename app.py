@@ -2,6 +2,8 @@
 Each tab calls your functions in core.py. A tab shows "Not implemented yet"
 until the function it needs works. You may improve the look of this app."""
 import html
+import time
+import math
 
 import altair as alt
 import pandas as pd
@@ -253,15 +255,35 @@ with tabs[6]:
                                default=default, format_func=lambda n: names[n])
         if stops:
             dist = glue.distance_table(roads, [root] + stops)
+
+            # Measure heuristic execution time
+            start_time = time.perf_counter()
             h_order, h_cost = core.tour_heuristic(root, stops, dist)
+            h_time = time.perf_counter() - start_time
+
             a, b = st.columns(2)
+
             a.metric("Heuristic: nearest neighbor + 2-opt", f"{h_cost} min")
+            a.caption(f"Execution time: {h_time * 1000:.4f} ms")
             if len(stops) <= 9:
                 t = core.time_it(core.tour_brute_force, root, stops, dist, repeat=1)
                 b_order, b_cost = core.tour_brute_force(root, stops, dist)
                 b.metric(f"Brute force: all {len(stops)}! orders", f"{b_cost} min",
                          delta=f"{h_cost - b_cost} min better than heuristic" if h_cost > b_cost else "heuristic found the optimum",
                          delta_color="off", help=f"took {t:.3f} s")
+                b.caption(f"Execution time: {t * 1000:.4f} ms")
+                # Calculate how far the heuristic is from the optimum
+                gap = (h_cost - b_cost) / b_cost * 100 if b_cost > 0 else 0
+                # Compare execution times
+                speedup = t / h_time if h_time > 0 else 0
+                # Calculate number of possible route orderings
+                permutations = math.factorial(len(stops))
+                st.divider()
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Optimality gap", f"{gap:.2f}%")
+                c2.metric("Heuristic speedup", f"{speedup:,.1f}x")
+                c3.metric("Permutations evaluated", f"{permutations:,}")
+                st.divider()
             else:
                 b.metric("Brute force", "too slow", help="10! = 3.6 million orders, and it grows fast")
             legs = []
